@@ -35,7 +35,7 @@ Omarchy derives the theme name **topo-light** from the repository name. The defa
 | `bright_foreground` | `#161616` |
 | `red` | `#641611` |
 | `yellow` | `#6b591a` |
-| `orange` | `#8f5c2c` |
+| `orange` | `#805020` |
 | `green` | `#36652e` |
 | `cyan` | `#00656c` |
 | `blue` | `#405177` |
@@ -51,7 +51,7 @@ Omarchy derives the theme name **topo-light** from the repository name. The defa
 
 ## Contrast and colour separation
 
-Upstream's look check requires foreground at least 7:1 and accent, dark_foreground, red, green, yellow and blue at least 3:1 against background (`bin/omarchy-agent-look-theme:68`); foreground on selection must reach 4.5:1 (`:73-74`). This theme enforces **all ANSI 1–15 at least 4.5:1 on background**, and **all six normal accents, their six bright variants, muted and dark_foreground at least 4.5:1 on every surface and selection**. Foreground on selection and selection_foreground on selection_background both exceed **7:1**. ANSI 0 intentionally equals background and is exempt; the inactive border meets 3:1.
+Upstream's look check requires foreground at least 7:1 and accent, dark_foreground, red, green, yellow and blue at least 3:1 against background (`bin/omarchy-agent-look-theme:68`); foreground on selection must reach 4.5:1 (`:73-74`). This theme enforces **all ANSI 1–15 at least 4.5:1 on background**, and **all six normal accents, their six bright variants, muted, dark_foreground, orange, accent, light_foreground, selection_foreground and purple at least 4.5:1 on every surface and selection**. Foreground on selection and selection_foreground on selection_background both exceed **7:1**. ANSI 0 intentionally equals background and is exempt; the inactive border meets 3:1.
 
 All rows below pass. Ratios use WCAG sRGB relative luminance and actual mappings from upstream's `omarchy-theme-color --all` resolver.
 
@@ -59,7 +59,8 @@ All rows below pass. Ratios use WCAG sRGB relative luminance and actual mappings
 | --- | --- | --- | --- | --- |
 | fg | `#222222` | `#ecebe8` | 13.35:1 | 7:1 |
 | muted | `#565656` | `#ecebe8` | 6.16:1 | 4.5:1 |
-| accent | `#303030` | `#ecebe8` | 11.07:1 | 3:1 |
+| accent | `#303030` | `#ecebe8` | 11.07:1 | 4.5:1 |
+| orange | `#805020` | `#ecebe8` | 5.71:1 | 4.5:1 |
 | dark_foreground | `#5b5b5b` | `#ecebe8` | 5.70:1 | 4.5:1 |
 | selection pair | `#202020` | `#d8d7d3` | 11.31:1 | 7:1 |
 | foreground on selection | `#222222` | `#d8d7d3` | 11.05:1 | 7:1 |
@@ -83,9 +84,9 @@ All rows below pass. Ratios use WCAG sRGB relative luminance and actual mappings
 
 ### Surface matrix summary
 
-All **84 combinations** (14 roles × 6 named surfaces, including both selection aliases) pass. The full matrix is in [VALIDATION.md](VALIDATION.md). No surface colour changed; the paper ordering is preserved. The limiting role on every surface is dark_foreground, with a global minimum of **4.536:1** on darker_background.
+All **114 combinations** (19 roles × 6 named surfaces, including both selection aliases) pass. The full matrix and template-role audit are in [VALIDATION.md](VALIDATION.md). Added roles are orange (syntax text), accent (highlighted text), light_foreground (graph/process text), selection_foreground (selected text), and purple (foot's explicit magenta alias). Brown is only passed into Neovim's palette in the supplied templates, with no explicit text assignment; unused aliases, cursor fills and graphical/background roles are excluded. No surface colour changed; the paper ordering is preserved. The limiting role on every surface is dark_foreground, with a global minimum of **4.536:1** on darker_background.
 
-| Surface | Hex | Minimum across 14 roles | Limiting role |
+| Surface | Hex | Minimum across 19 roles | Limiting role |
 | --- | --- | --- | --- |
 | `background` | `#ecebe8` | 5.70:1 | `dark_foreground` |
 | `dark_background` | `#e0dfdc` | 5.10:1 | `dark_foreground` |
@@ -93,6 +94,8 @@ All **84 combinations** (14 roles × 6 named surfaces, including both selection 
 | `lighter_background` | `#dcdad6` | 4.86:1 | `dark_foreground` |
 | `selection` | `#d8d7d3` | 4.72:1 | `dark_foreground` |
 | `selection_background` | `#d8d7d3` | 4.72:1 | `dark_foreground` |
+
+Orange changed from `#8f5c2c` to `#805020`; all other colours are unchanged. Its resolved contrast is **5.708:1** on background, **5.106:1** on dark_background, **4.545:1** on darker_background, **4.874:1** on lighter_background, and **4.725:1** on both selection aliases.
 
 ### Chroma and hue identities
 
@@ -112,10 +115,18 @@ CIELAB uses sRGB, D65 and the 2° observer; C* is chroma and L* is lightness. No
 | bright_blue | `#2c3a5e` | 24.86 | 23.93 | — |
 | magenta | `#734f71` | 38.60 | 25.15 | — |
 | bright_magenta | `#5d3b5c` | 29.98 | 25.03 | — |
-| orange | `#8f5c2c` | 43.77 | 39.00 | — |
+| orange | `#805020` | 38.61 | 38.81 | 30 |
 | brown | `#624c3b` | 34.15 | 15.19 | — |
 
-The normal/bright pairs remain distinguishable; green is the closest pair (ΔE2000 4.08, a 1.301× luminance gap). Cyan is lighter than blue by **1.251×**, and bright_cyan is lighter than bright_blue by **1.441×**. Yellow versus orange has ΔE2000 **13.29**. These ordinary-vision differences are descriptive diagnostics.
+The normal/bright pairs remain distinguishable; green is the closest pair (ΔE2000 4.08, a 1.301× luminance gap). Cyan is lighter than blue by **1.251×**, and bright_cyan is lighter than bright_blue by **1.441×**. These ordinary-vision differences are descriptive diagnostics. Orange is checked separately for **C* ≥30**, **CIELCh hue 50–70°** (actual **66.162°**) and **ΔE2000 ≥10** from each neighbouring warm colour:
+
+| Orange versus | ΔE2000 |
+| --- | ---: |
+| red | 20.519 |
+| bright_red | 23.963 |
+| yellow | 12.039 |
+| bright_yellow | 11.701 |
+| brown | 11.380 |
 
 | Pair | ΔE76 | ΔE2000 | Lighter/darker Y ratio |
 | --- | --- | --- | --- |
@@ -125,8 +136,8 @@ The normal/bright pairs remain distinguishable; green is the closest pair (ΔE20
 | blue / bright_blue | 9.85 | 7.66 | 1.901 |
 | magenta / bright_magenta | 8.63 | 7.03 | 1.675 |
 | cyan / bright_cyan | 9.60 | 7.44 | 1.650 |
-| orange / brown | 25.68 | 13.65 | 1.692 |
-| yellow / orange | 17.24 | 13.29 | 1.322 |
+| orange / brown | 24.05 | 11.38 | 1.291 |
+| yellow / orange | 15.88 | 12.04 | 1.008 |
 | cyan / blue | 29.51 | 21.30 | 1.251 |
 | bright_cyan / bright_blue | 26.45 | 20.51 | 1.441 |
 
@@ -184,12 +195,12 @@ git -C ../omarchy checkout cbd7139ac67b8ef421cf828507ac6f59e02c7c9b
 python3 tools/validate.py --upstream ../omarchy
 ```
 
-Validation runs offline against that checkout. It inventories bundled files, parses the installed-theme deny list, checks palette/config syntax, resolves colours through upstream, checks the full surface contrast matrix, chroma and both deuteranopia models, image dimensions, source pairs and public-file privacy, then runs the unmodified upstream look checker. The inventory is an observation of bundled files, not an installation allowlist.
+Validation runs offline against that checkout. It inventories bundled files, parses the installed-theme deny list, checks palette/config syntax, resolves colours through upstream, checks the full surface contrast matrix, chroma, orange hue/separation and both deuteranopia models, image dimensions, source pairs and public-file privacy, then runs the unmodified upstream look checker. The inventory is an observation of bundled files, not an installation allowlist.
 
 If real `magick` is on PATH it is used. Otherwise the validator prepends `tools/magick_shim`, whose Pillow implementation supports only the look checker's image statistics and first-background crop. Its rendered output omits the drawing/annotation operations; it is not an ImageMagick desktop-render equivalence test. The current run used **the Pillow shim**, with upstream exit 0 and `problems: none`.
 
 ```text
-PASS topo-light validation: 43 checks passed, 0 failed.
+PASS topo-light validation: 45 checks passed, 0 failed.
 Upstream look: exit 0; backgrounds: 3; problems: none
 Image statistics/render backend: tools/magick_shim/magick (Pillow)
 ```
@@ -206,7 +217,7 @@ The semantic `colors.toml` format drives Omarchy's generated application configs
 
 At the pinned commit, `bin/omarchy-theme-set:354` says `for entry in "$source"/*; do`; `:358` skips symlinks and denied top-level names; `:363-364` recurses with `stage_installed_dir "$entry" "$NEXT_THEME_PATH/$name"`; and `:366` copies files with `cp "$entry" "$NEXT_THEME_PATH/$name"`. The helper at `:325-332` recursively copies non-hidden entries, skipping symlinks. There is no configurable ignore list or installation allowlist; the shell glob excludes dotfiles. Documentation is copied too.
 
-`previews/`, `src/`, and `tools/` are intentionally retained as regular files and are copied on **each theme switch**: approximately **0.77 MB** combined (774,631 bytes; previews 335,243, sources 370,769, tools 68,619; decimal MB, generated caches excluded).
+`previews/`, `src/`, and `tools/` are intentionally retained as regular files and are copied on **each theme switch**: approximately **0.78 MB** combined (780,606 bytes; previews 339,182, sources 370,769, tools 70,655; decimal MB, generated caches excluded).
 
 ## License
 

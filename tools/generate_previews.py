@@ -156,6 +156,14 @@ def make_palette(palette: dict[str, str]) -> None:
                                fill=palette[key], outline=palette["muted"])
         text(draw, (x + 40, y + 26), palette[key], palette["muted"], 12, "mono")
         text(draw, (x + 206, y + 26), ratio, palette["foreground"], 12, "mono", "rt")
+    # Orange is a non-ANSI text accent, so show it alongside the terminal set.
+    draw.rounded_rectangle((28, 514, 58, 533), radius=2,
+                           fill=palette["orange"], outline=palette["muted"])
+    text(draw, (68, 516), "orange " + palette["orange"], palette["foreground"], 12, "mono")
+    text(draw, (932, 516),
+         f"{contrast(palette['orange'], palette['background']):.2f}:1 on background / "
+         f"{contrast(palette['orange'], palette['darker_background']):.2f}:1 on darker background",
+         palette["muted"], 12, "mono", "rt")
     save_png(image, ROOT / "previews" / "palette.png")
 
 

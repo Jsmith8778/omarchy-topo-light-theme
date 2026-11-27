@@ -44,6 +44,9 @@ ACCENT_ROLES = (
     "red", "yellow", "green", "cyan", "blue", "magenta",
     "bright_red", "bright_yellow", "bright_green", "bright_cyan",
     "bright_blue", "bright_magenta", "muted", "dark_foreground",
+    # Non-ANSI text roles in the pinned upstream templates; purple is foot's
+    # explicit regular5 key, resolved from magenta unless overridden.
+    "orange", "accent", "light_foreground", "selection_foreground", "purple",
 )
 SURFACE_ROLES = (
     "background", "dark_background", "darker_background", "lighter_background",
@@ -303,6 +306,7 @@ def fallback_palette(raw: dict[str, str]) -> dict[str, str]:
     palette["color7"] = palette["fg"]
     palette.setdefault("selection_background", raw.get("selection", ""))
     palette.setdefault("selection_foreground", raw.get("bright_foreground", ""))
+    palette.setdefault("purple", raw.get("magenta", ""))
     return palette
 
 
@@ -409,7 +413,8 @@ def check_surface_contrast(palette: dict[str, str], report: Report) -> None:
               + f" | {minimum:.2f}:1 | {'PASS' if minimum >= 4.5 else 'FAIL'} |")
     print("| Surface minimum | " + " | ".join(f"{minima[surface]:.2f}:1" for surface in SURFACE_ROLES)
           + f" | {min(minima.values()):.2f}:1 | {'PASS' if not failed else 'FAIL'} |")
-    report.check(not failed, "all 84 accent-on-surface pairs >=4.5:1" + (": " + ", ".join(failed) if failed else ""))
+    pairs = len(ACCENT_ROLES) * len(SURFACE_ROLES)
+    report.check(not failed, f"all {pairs} accent-on-surface pairs >=4.5:1" + (": " + ", ".join(failed) if failed else ""))
 
 
 def lab(color: str) -> tuple[float, float, float]:
@@ -574,6 +579,27 @@ def check_chroma(palette: dict[str, str], report: Report) -> None:
             distance_2000 = delta_e_2000(lab(palette[first]), lab(palette[second]))
             ratio = luminance_ratio(luminance(palette[first]), luminance(palette[second]))
             print(f"| {first} / {second} | {distance:.2f} | {distance_2000:.2f} | {ratio:.3f} |")
+
+
+def check_orange(palette: dict[str, str], report: Report) -> None:
+    color = palette.get("orange", "")
+    valid = bool(HEX.fullmatch(color))
+    _, a, b = lab(color) if valid else (0, 0, 0)
+    chroma = math.hypot(a, b)
+    hue = math.degrees(math.atan2(b, a)) % 360
+    report.check(valid and chroma >= 30 and 50 <= hue <= 70,
+                 f"orange CIELCh: C* {chroma:.3f} >=30; hue {hue:.3f} degrees in [50, 70]")
+    print("\n| Orange separation | Delta E2000 | Minimum | Result |")
+    print("| --- | ---: | ---: | --- |")
+    failed = []
+    for key in ("red", "bright_red", "yellow", "bright_yellow", "brown"):
+        other = palette.get(key, "")
+        distance = delta_e_2000(lab(color), lab(other)) if valid and HEX.fullmatch(other) else 0.0
+        if distance < 10:
+            failed.append(key)
+        print(f"| orange / {key} | {distance:.3f} | 10 | {'PASS' if distance >= 10 else 'FAIL'} |")
+    report.check(not failed, "orange Delta E2000 >=10 from red, bright_red, yellow, bright_yellow and brown"
+                 + (": " + ", ".join(failed) if failed else ""))
 
 
 def check_image_size(path: Path, expected: tuple[int, int] | None, report: Report) -> None:
@@ -752,6 +778,7 @@ def main() -> int:
         check_contrast(resolved, report)
         check_surface_contrast(resolved, report)
         check_chroma(resolved, report)
+        check_orange(resolved, report)
         check_deuteranopia(resolved, report)
         if "hyprland_inactive_border" in raw:
             try:

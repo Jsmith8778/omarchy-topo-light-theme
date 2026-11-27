@@ -1,6 +1,6 @@
 # Topo Light validation report
 
-**PASS topo-light validation: 43 checks passed, 0 failed.** Palette revision checked offline on 2026-11-27 against Omarchy **`cbd7139ac67b8ef421cf828507ac6f59e02c7c9b`**. Python 3.13.5, NumPy 2.5.5, Pillow 12.3.0.
+**PASS topo-light validation: 45 checks passed, 0 failed.** Palette revision checked offline on 2026-11-27 against Omarchy **`cbd7139ac67b8ef421cf828507ac6f59e02c7c9b`**. Python 3.13.5, NumPy 2.5.5, Pillow 12.3.0.
 
 ## Reproduce this palette revision
 
@@ -8,35 +8,71 @@ Use the existing local upstream checkout; replace `<upstream>` with its location
 
 ```sh
 python3 tools/generate_previews.py
+OMARCHY_PATH='<upstream>' bash '<upstream>/bin/omarchy-theme-color' --file colors.toml --all
 python3 tools/validate.py --upstream '<upstream>'
 ```
 
-No package installation, network access, git writes, commits or pushes were used. Wallpapers and SVG sources were not regenerated. Preview generation rewrote the JPEG thumbnails and palette-coloured unlock asset deterministically; their hashes remain unchanged. Only the palette, desktop and unlock-screen previews changed.
+No package installation, network access, git writes, commits or pushes were used. Wallpapers and SVG sources were not regenerated. Only `previews/palette.png` changed among this repository's image assets: it now includes the non-ANSI orange swatch and contrast figures. The existing preview generator reproduced the desktop/unlock previews, JPEG thumbnails and unlock asset byte-for-byte.
 
 ## Backend and limits
 
 The upstream `bin/omarchy-agent-look-theme` ran **unmodified**, using **`tools/magick_shim/magick` (Pillow)** because real ImageMagick was unavailable. It returned **exit 0**, reported **three backgrounds** and **`problems: none`**. The shim computes all-channel image statistics and resizes/crops the first wallpaper to 1280 × 720. It ignores drawing/text operations; it does not validate upstream's drawn desktop layout. The repository previews are separately rendered illustrative Pillow mockups. No live Hyprland/Plymouth installation or theme switch was performed.
 
-The validator enforces 84 accent/surface combinations ≥4.5:1, ANSI 1–15 on background ≥4.5:1, foreground and selection text ≥7:1, inactive border ≥3:1, red/green C* ≥25 and cyan C* ≥20. Both red/green pairs must have simulated ΔE2000 ≥10 under Machado and Viénot, with original and simulated lighter/darker Y ratios ≥1.6. ANSI 0 equals background and is exempt. The full tables and unchanged upstream look-check output appear below.
+The validator enforces 114 accent/surface combinations ≥4.5:1, ANSI 1–15 on background ≥4.5:1, foreground and selection text ≥7:1, inactive border ≥3:1, red/green C* ≥25 and cyan C* ≥20. Orange must have C* ≥30, CIELCh hue 50–70°, and ΔE2000 ≥10 from red, bright_red, yellow, bright_yellow and brown. Both red/green pairs must have simulated ΔE2000 ≥10 under Machado and Viénot, with original and simulated lighter/darker Y ratios ≥1.6. ANSI 0 equals background and is exempt. The full tables and unchanged upstream look-check output appear below.
 
-An independent offline math audit checked 20 published Sharma CIEDE2000 reference pairs, including zero-chroma and hue-wrap branches (maximum error 0.0000412), and 10,000 random cross-checks and symmetry cases. The derived Viénot matrix agrees with the conventional direct matrix within 1.6e-10. Focused regression checks confirm the previous red/green pairs fail the new criteria and a contrast regression in each of the 84 cells is rejected. Simulation cannot guarantee every viewer's perception.
+The preceding revision's offline math audit checked 20 published Sharma CIEDE2000 reference pairs, including zero-chroma and hue-wrap branches (maximum error 0.0000412), and 10,000 random cross-checks and symmetry cases. The unchanged derived Viénot matrix agrees with the conventional direct matrix within 1.6e-10. That revision also checked rejection of the previous red/green pairs and contrast regressions in its 84 matrix cells. Simulation cannot guarantee every viewer's perception.
+
+This revision's in-memory regression checks confirm all 114 cells pass, each of the five added rows rejects a deliberately low-contrast colour, and the old orange fails on darker_background. A standard Sharma reference pair still returns ΔE2000 2.0425.
 
 ## Palette changes
 
 | Key | Old hex | New hex |
 | --- | --- | --- |
-| `muted` | `#5c5c5c` | `#565656` |
-| `dark_foreground` | `#646464` | `#5b5b5b` |
-| `red` | `#943b35` | `#641611` |
-| `yellow` | `#776027` | `#6b591a` |
-| `green` | `#3e7135` | `#36652e` |
-| `cyan` | `#006970` | `#00656c` |
-| `blue` | `#4b5e82` | `#405177` |
-| `magenta` | `#795477` | `#734f71` |
-| `bright_red` | `#742c27` | `#4c0b08` |
-| `bright_blue` | `#344567` | `#2c3a5e` |
+| `orange` | `#8f5c2c` | `#805020` |
 
-All other keys, including every paper surface and selection colour, are unchanged. The closest normal/bright pair is green (ΔE2000 4.08); bright tones remain darker. README contains the complete palette and contrast tables.
+Relative to theme HEAD `31dcb5f5`, all other keys, including every paper surface and selection colour, are unchanged. Orange's minimum contrast rises from 3.756:1 to 4.545:1. Its CIELCh values are L* 38.607, C* 38.808 and hue 66.162° (sRGB, D65, 2° observer). README contains the complete palette.
+
+| Surface | Resolved hex | Orange contrast |
+| --- | --- | ---: |
+| background | `#ecebe8` | 5.708:1 |
+| dark_background | `#e0dfdc` | 5.106:1 |
+| darker_background | `#d4d3d0` | 4.545:1 |
+| lighter_background | `#dcdad6` | 4.874:1 |
+| selection | `#d8d7d3` | 4.725:1 |
+| selection_background | `#d8d7d3` | 4.725:1 |
+
+| Orange versus | ΔE2000 | Minimum |
+| --- | ---: | ---: |
+| red | 20.519 | 10 |
+| bright_red | 23.963 | 10 |
+| yellow | 12.039 | 10 |
+| bright_yellow | 11.701 | 10 |
+| brown | 11.380 | 10 |
+
+## Upstream text-role audit
+
+Inspection of `default/themed/*.tpl` and `bin/omarchy-theme-color` adds five named roles to the existing 14-row matrix. Every row uses the actual `--all` resolver output. The pair count is calculated from the role/surface lists.
+
+| Added key | Text-role evidence in upstream | Minimum across surfaces |
+| --- | --- | ---: |
+| orange | `default/themed/vscode-theme.json.tpl:27,36-37`: enum members, numbers and booleans | 4.545:1 |
+| accent | `default/themed/obsidian.css.tpl:27-28`: text accent; `btop.theme.tpl:11,17`: highlighted/selected text | 8.816:1 |
+| light_foreground | `default/themed/btop.theme.tpl:23,29`: graph and process text | 7.833:1 |
+| selection_foreground | `default/themed/ghostty.conf.tpl:5`, `helix.toml.tpl:90`: selected text | 10.884:1 |
+| purple | `default/themed/foot.ini.tpl:17`: explicit regular5 foreground key; resolver `:259` aliases magenta | 4.546:1 |
+
+Only orange needed a colour change. Brown is only passed into the Aether palette by `neovim.lua.tpl:27`; the supplied templates do not assign it to text. It is excluded from the matrix on that evidence, without assuming how the external plugin uses it (it would pass unchanged at 5.362:1). `bright_purple` is an unused resolver alias; `bright_magenta` already has a row. Canonical/short-name aliases need no duplicate rows. `foreground` and `bright_foreground` are existing ANSI roles, outside this non-ANSI addition.
+
+The resolver's `cursor` aliases bright_foreground for cursor fill. Surface roles remain matrix columns: their occasional inverse text uses are on dark fills (`helix.toml.tpl:65-69`, `vscode-theme.json.tpl:68`), not on the six light surfaces. `lighter_background` also supplies a graphical btop gradient (`:87`). The inactive border retains its 3:1 border check. Inline `mix`/alpha expressions, including `pi.json.tpl:34-35` muted/dim text, are template expressions rather than named `--all` resolver keys; this matrix does not claim to test every composited expression.
+
+## External light mockups
+
+`../omarchy-topo-mockups/render_mockups.py:382` draws orange for Lua numbers; `used_colors_light.json` recorded the old hex for that role. Running `python3 render_mockups.py --engine pil --mode light` regenerated only the three light PNGs and their generated provenance. All 18 dark artifacts retained identical hashes and modification times. The explicit `python3 check_colors.py` rerun matches the updated `check_output.txt` and `mockup_report.md`:
+
+```text
+LIGHT PASS: 28 unique drawing colors (colors.toml=25, resolver-derived=0, documented-derived=3); 83 rendered source keys; 12 exact pixel samples; 3 PNGs at 1920x1080; 3 documented effects.
+OVERALL PASS: 6 PNGs; 53 per-mode unique colors; 24 exact solid-pixel checks; no unknown colors.
+```
 
 ## Deuteranopia measurements
 
@@ -51,7 +87,7 @@ Machado 2009 severity 1.0 and Viénot 1999's single-plane Brettel simplification
 
 ## Surface matrix summary
 
-| Surface | Hex | Minimum across 14 roles | Limiting role |
+| Surface | Hex | Minimum across 19 roles | Limiting role |
 | --- | --- | --- | --- |
 | `background` | `#ecebe8` | 5.70:1 | `dark_foreground` |
 | `dark_background` | `#e0dfdc` | 5.10:1 | `dark_foreground` |
@@ -163,8 +199,13 @@ Full accent-on-surface contrast matrix (minimum 4.5:1 in every cell):
 | bright_magenta | 7.84:1 | 7.02:1 | 6.25:1 | 6.70:1 | 6.49:1 | 6.49:1 | 6.25:1 | PASS |
 | muted | 6.16:1 | 5.51:1 | 4.90:1 | 5.26:1 | 5.10:1 | 5.10:1 | 4.90:1 | PASS |
 | dark_foreground | 5.70:1 | 5.10:1 | 4.54:1 | 4.86:1 | 4.72:1 | 4.72:1 | 4.54:1 | PASS |
+| orange | 5.71:1 | 5.11:1 | 4.55:1 | 4.87:1 | 4.72:1 | 4.72:1 | 4.55:1 | PASS |
+| accent | 11.07:1 | 9.90:1 | 8.82:1 | 9.45:1 | 9.16:1 | 9.16:1 | 8.82:1 | PASS |
+| light_foreground | 9.84:1 | 8.80:1 | 7.83:1 | 8.40:1 | 8.14:1 | 8.14:1 | 7.83:1 | PASS |
+| selection_foreground | 13.67:1 | 12.23:1 | 10.88:1 | 11.67:1 | 11.31:1 | 11.31:1 | 10.88:1 | PASS |
+| purple | 5.71:1 | 5.11:1 | 4.55:1 | 4.87:1 | 4.73:1 | 4.73:1 | 4.55:1 | PASS |
 | Surface minimum | 5.70:1 | 5.10:1 | 4.54:1 | 4.86:1 | 4.72:1 | 4.72:1 | 4.54:1 | PASS |
-PASS all 84 accent-on-surface pairs >=4.5:1
+PASS all 114 accent-on-surface pairs >=4.5:1
 
 CIELAB D65 chroma and relative luminance:
 | Role | Hex | L* | C* | Relative luminance | Minimum C* | Result |
@@ -181,7 +222,7 @@ CIELAB D65 chroma and relative luminance:
 | bright_yellow | #594615 | 30.78 | 31.39 | 0.0656 | diagnostic | PASS |
 | bright_blue | #2c3a5e | 24.86 | 23.93 | 0.0437 | diagnostic | PASS |
 | bright_magenta | #5d3b5c | 29.98 | 25.03 | 0.0623 | diagnostic | PASS |
-| orange | #8f5c2c | 43.77 | 39.00 | 0.1368 | diagnostic | PASS |
+| orange | #805020 | 38.61 | 38.81 | 0.1043 | diagnostic | PASS |
 | brown | #624c3b | 34.15 | 15.19 | 0.0808 | diagnostic | PASS |
 PASS red/green C* >=25 and cyan C* >=20, normal and bright
 
@@ -193,10 +234,20 @@ PASS red/green C* >=25 and cyan C* >=20, normal and bright
 | blue / bright_blue | 9.85 | 7.66 | 1.901 |
 | magenta / bright_magenta | 8.63 | 7.03 | 1.675 |
 | cyan / bright_cyan | 9.60 | 7.44 | 1.650 |
-| orange / brown | 25.68 | 13.65 | 1.692 |
-| yellow / orange | 17.24 | 13.29 | 1.322 |
+| orange / brown | 24.05 | 11.38 | 1.291 |
+| yellow / orange | 15.88 | 12.04 | 1.008 |
 | cyan / blue | 29.51 | 21.30 | 1.251 |
 | bright_cyan / bright_blue | 26.45 | 20.51 | 1.441 |
+PASS orange CIELCh: C* 38.808 >=30; hue 66.162 degrees in [50, 70]
+
+| Orange separation | Delta E2000 | Minimum | Result |
+| --- | ---: | ---: | --- |
+| orange / red | 20.519 | 10 | PASS |
+| orange / bright_red | 23.963 | 10 | PASS |
+| orange / yellow | 12.039 | 10 | PASS |
+| orange / bright_yellow | 11.701 | 10 | PASS |
+| orange / brown | 11.380 | 10 | PASS |
+PASS orange Delta E2000 >=10 from red, bright_red, yellow, bright_yellow and brown
 INFO Deuteranopia: Machado 2009 severity 1.0 and Vienot 1999 single-plane Brettel simplification; linear sRGB projection, [0,1] gamut clipping, D65 Lab, unquantized CIEDE2000.
 
 | Red/green pair | Simulation | Delta E2000 | Minimum | Original Y ratio | Simulated Y ratio | Minimum Y ratio | Result |
@@ -241,5 +292,5 @@ PASS upstream look-check output image: 1280x720
 PASS privacy scan of 23 publishable files: no email, unapproved hostname, or absolute machine path
 INFO Privacy scope: filenames, text, Python comments/string literals, and decoded image metadata; excludes git/environment/cache metadata and recognized file suffixes. URL exceptions: exact W3C SVG namespace; GitHub owner and upstream repository links in Markdown docs only.
 
-PASS topo-light validation: 43 checks passed, 0 failed.
+PASS topo-light validation: 45 checks passed, 0 failed.
 ```
