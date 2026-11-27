@@ -1,0 +1,37 @@
+# Topo Light: warm paper, near-black text, distinct ANSI signals.
+mode = "light"
+
+accent = "#303030"
+selection = "#d8d7d3"
+muted = "#5c5c5c"
+selection_foreground = "#202020"
+selection_background = "#d8d7d3"
+
+background = "#ecebe8"
+dark_background = "#e0dfdc"
+darker_background = "#d4d3d0"
+lighter_background = "#dcdad6"
+
+foreground = "#222222"
+dark_foreground = "#646464"
+light_foreground = "#383838"
+bright_foreground = "#161616"
+
+red = "#943b35"
+yellow = "#776027"
+orange = "#8f5c2c"
+green = "#3e7135"
+cyan = "#006970"
+blue = "#4b5e82"
+magenta = "#795477"
+brown = "#624c3b"
+
+bright_red = "#742c27"
+bright_yellow = "#594615"
+bright_green = "#2f5929"
+bright_cyan = "#004f58"
+bright_blue = "#344567"
+bright_magenta = "#5d3b5c"
+
+# Consumed by the Hyprland template; at least 3:1 against background.
+hyprland_inactive_border = "#7e7e7e"
