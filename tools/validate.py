@@ -40,6 +40,15 @@ ANSI_KEYS = (
     "foreground", "muted", "bright_red", "bright_green", "bright_yellow",
     "bright_blue", "bright_magenta", "bright_cyan", "bright_foreground",
 )
+ACCENT_ROLES = (
+    "red", "yellow", "green", "cyan", "blue", "magenta",
+    "bright_red", "bright_yellow", "bright_green", "bright_cyan",
+    "bright_blue", "bright_magenta", "muted", "dark_foreground",
+)
+SURFACE_ROLES = (
+    "background", "dark_background", "darker_background", "lighter_background",
+    "selection", "selection_background",
+)
 BASE_KEYS = {
     "mode", "accent", "selection", "muted", "background", "dark_background",
     "darker_background", "lighter_background", "foreground", "dark_foreground",
@@ -311,7 +320,8 @@ def resolve_palette(raw: dict[str, str], upstream: Path, report: Report) -> dict
             env=environment, text=True, capture_output=True, timeout=30, check=True,
         )
         resolved = dict(line.split("\t", 1) for line in result.stdout.splitlines() if "\t" in line)
-        expected = {"fg", "bg", "muted", "accent", "selection_foreground", "selection_background"} | {f"color{i}" for i in range(16)}
+        expected = ({"fg", "bg", "accent", "selection_foreground"}
+                    | set(ACCENT_ROLES) | set(SURFACE_ROLES) | {f"color{i}" for i in range(16)})
         invalid = [key for key in sorted(expected) if not HEX.fullmatch(resolved.get(key, ""))]
         if invalid:
             raise ValueError("missing or invalid resolved colors: " + ", ".join(invalid))
@@ -321,14 +331,28 @@ def resolve_palette(raw: dict[str, str], upstream: Path, report: Report) -> dict
         report.check(False, f"upstream color resolver failed: {exc}")
         report.info("Raw semantic palette used only to complete the diagnostic contrast table.")
         return fallback_palette(raw)
-    report.check(True, "contrast uses upstream omarchy-theme-color --all (resolved ANSI, fg, bg, muted)")
+    report.check(True, "contrast uses upstream omarchy-theme-color --all (resolved ANSI, semantic accents, surfaces and selection)")
     return resolved
 
 
-def luminance(color: str) -> float:
+def linear_rgb(color: str) -> tuple[float, float, float]:
+    """Decode sRGB before any luminance, XYZ or simulation calculation."""
     components = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
-    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in components]
-    return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+    return tuple(value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in components)
+
+
+def luminance_linear(rgb: tuple[float, float, float]) -> float:
+    return sum(value * weight for value, weight in zip(rgb, (0.2126, 0.7152, 0.0722)))
+
+
+def luminance(color: str) -> float:
+    return luminance_linear(linear_rgb(color))
+
+
+def luminance_ratio(first: float, second: float) -> float:
+    """Lighter/darker relative Y; no WCAG contrast offset is applied."""
+    light, dark = sorted((first, second), reverse=True)
+    return light / dark if dark else math.inf if light else 1.0
 
 
 def contrast(foreground: str, background: str) -> float:
@@ -338,11 +362,11 @@ def contrast(foreground: str, background: str) -> float:
 
 def check_contrast(palette: dict[str, str], report: Report) -> None:
     rows = [("fg", "fg", "bg", 7.0), ("muted", "muted", "bg", 4.5),
-            ("selection fg", "selection_foreground", "selection_background", 4.5),
-            ("fg on selection", "fg", "selection", 4.5),
+            ("selection fg", "selection_foreground", "selection_background", 7.0),
+            ("fg on selection", "fg", "selection", 7.0),
             ("muted on selection", "muted", "selection_background", 4.5),
             ("accent", "accent", "bg", 3.0),
-            ("dark_foreground", "dark_foreground", "bg", 3.0)]
+            ("dark_foreground", "dark_foreground", "bg", 4.5)]
     if "hyprland_inactive_border" in palette:
         rows.append(("inactive border", "hyprland_inactive_border", "bg", 3.0))
     rows += [(f"ANSI {i} ({ANSI_KEYS[i]})", f"color{i}", "bg", 0 if i == 0 else 4.5) for i in range(16)]
@@ -362,19 +386,163 @@ def check_contrast(palette: dict[str, str], report: Report) -> None:
             if not ok:
                 failed.append(label)
             print(f"| {label} | {fg} | {bg} | {ratio:.2f}:1 | {minimum:.1f}:1 | {'PASS' if ok else 'FAIL'} |")
-    report.check(not failed, "contrast thresholds: fg 7:1; muted, selection text and ANSI 1–15 4.5:1; accent, dark_foreground and inactive border 3:1" + (": " + ", ".join(failed) if failed else ""))
+    report.check(not failed, "contrast thresholds: fg and selection text 7:1; muted, dark_foreground and ANSI 1–15 4.5:1; accent and inactive border 3:1" + (": " + ", ".join(failed) if failed else ""))
+
+
+def check_surface_contrast(palette: dict[str, str], report: Report) -> None:
+    print("\nFull accent-on-surface contrast matrix (minimum 4.5:1 in every cell):")
+    print("| Role | " + " | ".join(SURFACE_ROLES) + " | Minimum | Result |")
+    print("| --- | " + " | ".join(["---:"] * (len(SURFACE_ROLES) + 1)) + " | --- |")
+    failed = []
+    minima = {surface: math.inf for surface in SURFACE_ROLES}
+    for role in ACCENT_ROLES:
+        values = []
+        for surface in SURFACE_ROLES:
+            fg, bg = palette.get(role, ""), palette.get(surface, "")
+            ratio = contrast(fg, bg) if HEX.fullmatch(fg) and HEX.fullmatch(bg) else 0.0
+            values.append(ratio)
+            minima[surface] = min(minima[surface], ratio)
+            if ratio < 4.5:
+                failed.append(f"{role} on {surface}")
+        minimum = min(values)
+        print(f"| {role} | " + " | ".join(f"{value:.2f}:1" if value else "invalid" for value in values)
+              + f" | {minimum:.2f}:1 | {'PASS' if minimum >= 4.5 else 'FAIL'} |")
+    print("| Surface minimum | " + " | ".join(f"{minima[surface]:.2f}:1" for surface in SURFACE_ROLES)
+          + f" | {min(minima.values()):.2f}:1 | {'PASS' if not failed else 'FAIL'} |")
+    report.check(not failed, "all 84 accent-on-surface pairs >=4.5:1" + (": " + ", ".join(failed) if failed else ""))
 
 
 def lab(color: str) -> tuple[float, float, float]:
     """CIELAB D65, sRGB transfer function and the standard 2-degree observer."""
-    rgb = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    r, g, b = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in rgb]
+    return lab_linear(linear_rgb(color))
+
+
+def lab_linear(rgb: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Convert linear sRGB to CIELAB without quantizing simulated colors."""
+    r, g, b = rgb
     xyz = ((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047,
            0.2126729 * r + 0.7151522 * g + 0.0721750 * b,
            (0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883)
     delta = 6 / 29
     x, y, z = [v ** (1 / 3) if v > delta ** 3 else v / (3 * delta ** 2) + 4 / 29 for v in xyz]
     return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+
+
+def delta_e_2000(first: tuple[float, float, float], second: tuple[float, float, float]) -> float:
+    """CIEDE2000, Sharma/Wu/Dalal formulation with kL = kC = kH = 1."""
+    l1, a1, b1 = first
+    l2, a2, b2 = second
+    c_bar = (math.hypot(a1, b1) + math.hypot(a2, b2)) / 2
+    g = 0.5 * (1 - math.sqrt(c_bar ** 7 / (c_bar ** 7 + 25 ** 7)))
+    a1p, a2p = (1 + g) * a1, (1 + g) * a2
+    c1p, c2p = math.hypot(a1p, b1), math.hypot(a2p, b2)
+    h1p = math.degrees(math.atan2(b1, a1p)) % 360 if c1p else 0.0
+    h2p = math.degrees(math.atan2(b2, a2p)) % 360 if c2p else 0.0
+    dl, dc = l2 - l1, c2p - c1p
+    dh = h2p - h1p if c1p * c2p else 0.0
+    if dh > 180:
+        dh -= 360
+    elif dh < -180:
+        dh += 360
+    dh_term = 2 * math.sqrt(c1p * c2p) * math.sin(math.radians(dh / 2))
+    l_bar, cp_bar = (l1 + l2) / 2, (c1p + c2p) / 2
+    if not c1p * c2p:
+        hp_bar = h1p + h2p
+    elif abs(h1p - h2p) <= 180:
+        hp_bar = (h1p + h2p) / 2
+    else:
+        hp_bar = (h1p + h2p + (360 if h1p + h2p < 360 else -360)) / 2
+    t = (1 - 0.17 * math.cos(math.radians(hp_bar - 30))
+         + 0.24 * math.cos(math.radians(2 * hp_bar))
+         + 0.32 * math.cos(math.radians(3 * hp_bar + 6))
+         - 0.20 * math.cos(math.radians(4 * hp_bar - 63)))
+    sl = 1 + 0.015 * (l_bar - 50) ** 2 / math.sqrt(20 + (l_bar - 50) ** 2)
+    sc, sh = 1 + 0.045 * cp_bar, 1 + 0.015 * cp_bar * t
+    theta = 30 * math.exp(-((hp_bar - 275) / 25) ** 2)
+    rc = 2 * math.sqrt(cp_bar ** 7 / (cp_bar ** 7 + 25 ** 7))
+    rt = -math.sin(math.radians(2 * theta)) * rc
+    dl, dc, dh_term = dl / sl, dc / sc, dh_term / sh
+    return math.sqrt(max(0.0, dl ** 2 + dc ** 2 + dh_term ** 2 + rt * dc * dh_term))
+
+
+def matrix_vector(matrix, vector):
+    return tuple(sum(a * b for a, b in zip(row, vector)) for row in matrix)
+
+
+def matrix_product(first, second):
+    return tuple(tuple(sum(a * b for a, b in zip(row, column)) for column in zip(*second)) for row in first)
+
+
+def cross(first, second):
+    a, b, c = first
+    d, e, f = second
+    return b * f - c * e, c * d - a * f, a * e - b * d
+
+
+def inverse3(matrix):
+    rows = (cross(matrix[1], matrix[2]), cross(matrix[2], matrix[0]), cross(matrix[0], matrix[1]))
+    determinant = sum(a * b for a, b in zip(matrix[0], rows[0]))
+    return tuple(tuple(value / determinant for value in column) for column in zip(*rows))
+
+
+def vienot_matrix():
+    """Viénot 1999 single-plane simplification of the Brettel dichromat model.
+
+    The Smith–Pokorny LMS transform below is the conventional Viénot sRGB
+    implementation. The plane passes through black, blue and yellow (therefore
+    white); project along the missing M-cone axis, then invert the LMS transform.
+    This derives the linear-RGB rows approximately (0.29275, 0.70725, 0),
+    (0.29275, 0.70725, 0), (-0.022337, 0.022337, 1). It is not the older
+    gamma-encoded RGB shortcut and is not Brettel's full two-plane model.
+    """
+    lms_from_rgb = ((0.178824, 0.435161, 0.0411935),
+                    (0.0345565, 0.271554, 0.0386714),
+                    (0.000299566, 0.00184309, 0.0146709))
+    blue = matrix_vector(lms_from_rgb, (0, 0, 1))
+    yellow = matrix_vector(lms_from_rgb, (1, 1, 0))
+    normal = cross(yellow, blue)
+    projection = ((1, 0, 0), (-normal[0] / normal[1], 0, -normal[2] / normal[1]), (0, 0, 1))
+    return matrix_product(inverse3(lms_from_rgb), matrix_product(projection, lms_from_rgb))
+
+
+DEUTERANOPIA_MATRICES = {
+    # Machado/Oliveira/Fernandes 2009, deuteranomaly severity 1.0 (dichromacy).
+    "Machado 2009": ((0.367322, 0.860646, -0.227968),
+                     (0.280085, 0.672501, 0.047413),
+                     (-0.011820, 0.042940, 0.968881)),
+    "Vienot 1999": vienot_matrix(),
+}
+
+
+def simulate_deuteranopia(color: str, model: str) -> tuple[float, float, float]:
+    """Return linear sRGB, clipping the projected display gamut to [0, 1]."""
+    simulated = matrix_vector(DEUTERANOPIA_MATRICES[model], linear_rgb(color))
+    return tuple(min(1.0, max(0.0, channel)) for channel in simulated)
+
+
+def deuteranopia_metrics(red: str, green: str, model: str) -> tuple[float, float]:
+    red_rgb, green_rgb = (simulate_deuteranopia(color, model) for color in (red, green))
+    return (delta_e_2000(lab_linear(red_rgb), lab_linear(green_rgb)),
+            luminance_ratio(luminance_linear(red_rgb), luminance_linear(green_rgb)))
+
+
+def check_deuteranopia(palette: dict[str, str], report: Report) -> None:
+    report.info("Deuteranopia: Machado 2009 severity 1.0 and Vienot 1999 single-plane Brettel simplification; linear sRGB projection, [0,1] gamut clipping, D65 Lab, unquantized CIEDE2000.")
+    print("\n| Red/green pair | Simulation | Delta E2000 | Minimum | Original Y ratio | Simulated Y ratio | Minimum Y ratio | Result |")
+    print("| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |")
+    failed = []
+    for prefix in ("", "bright_"):
+        red, green = palette.get(prefix + "red", ""), palette.get(prefix + "green", "")
+        valid = bool(HEX.fullmatch(red) and HEX.fullmatch(green))
+        label = "bright" if prefix else "normal"
+        original_ratio = luminance_ratio(luminance(red), luminance(green)) if valid else 0
+        for model in DEUTERANOPIA_MATRICES:
+            distance, simulated_ratio = deuteranopia_metrics(red, green, model) if valid else (0, 0)
+            ok = valid and distance >= 10 and min(original_ratio, simulated_ratio) >= 1.6
+            if not ok:
+                failed.append(f"{label} / {model}")
+            print(f"| {label} | {model} | {distance:.3f} | 10 | {original_ratio:.3f} | {simulated_ratio:.3f} | 1.6 | {'PASS' if ok else 'FAIL'} |")
+    report.check(not failed, "both red/green pairs: simulated Delta E2000 >=10 in both models; original and simulated lighter/darker Y ratios >=1.6" + (": " + ", ".join(failed) if failed else ""))
 
 
 def check_chroma(palette: dict[str, str], report: Report) -> None:
@@ -398,26 +566,14 @@ def check_chroma(palette: dict[str, str], report: Report) -> None:
             failed.append(key)
         print(f"| {key} | {color} | {lightness:.2f} | {chroma:.2f} | {luminance(color):.4f} | {minimum or 'diagnostic'} | {'PASS' if ok else 'FAIL'} |")
     report.check(not failed, "red/green C* >=25 and cyan C* >=20, normal and bright" + (": " + ", ".join(failed) if failed else ""))
-    minimum = 1.4 if EXPECTED_MODE == "dark" else 1.3
-    print("\n| Red/green pair | Green / red luminance | Minimum | Result |")
-    print("| --- | ---: | ---: | --- |")
-    separation = []
-    for prefix in ("", "bright_"):
-        red, green = palette.get(prefix + "red", ""), palette.get(prefix + "green", "")
-        valid = bool(HEX.fullmatch(red) and HEX.fullmatch(green))
-        ratio = luminance(green) / max(luminance(red), 1e-12) if valid else 0
-        ok = valid and ratio >= minimum
-        label = "bright" if prefix else "normal"
-        print(f"| {label} | {ratio:.3f} | {minimum:.1f} | {'PASS' if ok else 'FAIL'} |")
-        separation.append((ok, label))
-    for ok, label in separation:
-        report.check(ok, f"{label} red/green luminance separation >= {minimum:.1f}")
-    print("\n| Distinctness diagnostic | Delta E76 |")
-    print("| --- | ---: |")
-    for first, second in [(key, "bright_" + key) for key in ("red", "green", "yellow", "blue", "magenta", "cyan")] + [("orange", "brown")]:
+    print("\n| Distinctness diagnostic | Delta E76 | Delta E2000 | Lighter/darker Y ratio |")
+    print("| --- | ---: | ---: | ---: |")
+    for first, second in [(key, "bright_" + key) for key in ("red", "green", "yellow", "blue", "magenta", "cyan")] + [("orange", "brown"), ("yellow", "orange"), ("cyan", "blue"), ("bright_cyan", "bright_blue")]:
         if HEX.fullmatch(palette.get(first, "")) and HEX.fullmatch(palette.get(second, "")):
             distance = math.dist(lab(palette[first]), lab(palette[second]))
-            print(f"| {first} / {second} | {distance:.2f} |")
+            distance_2000 = delta_e_2000(lab(palette[first]), lab(palette[second]))
+            ratio = luminance_ratio(luminance(palette[first]), luminance(palette[second]))
+            print(f"| {first} / {second} | {distance:.2f} | {distance_2000:.2f} | {ratio:.3f} |")
 
 
 def check_image_size(path: Path, expected: tuple[int, int] | None, report: Report) -> None:
@@ -594,7 +750,9 @@ def main() -> int:
     if raw:
         resolved = resolve_palette(raw, upstream, report)
         check_contrast(resolved, report)
+        check_surface_contrast(resolved, report)
         check_chroma(resolved, report)
+        check_deuteranopia(resolved, report)
         if "hyprland_inactive_border" in raw:
             try:
                 template = (upstream / "default/themed/hyprland.lua.tpl").read_text(encoding="utf-8")

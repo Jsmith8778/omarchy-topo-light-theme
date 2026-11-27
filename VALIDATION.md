@@ -1,30 +1,68 @@
 # Topo Light validation report
 
-**PASS topo-light validation: 43 checks passed, 0 failed.** Checked offline against Omarchy **`cbd7139ac67b8ef421cf828507ac6f59e02c7c9b`**. Python 3.13.5, NumPy 2.5.5, Pillow 12.3.0.
+**PASS topo-light validation: 43 checks passed, 0 failed.** Palette revision checked offline on 2026-11-27 against Omarchy **`cbd7139ac67b8ef421cf828507ac6f59e02c7c9b`**. Python 3.13.5, NumPy 2.5.5, Pillow 12.3.0.
 
-## Reproduce
+## Reproduce this palette revision
+
+Use the existing local upstream checkout; replace `<upstream>` with its location:
 
 ```sh
-git clone https://github.com/basecamp/omarchy.git ../omarchy
-git -C ../omarchy checkout cbd7139ac67b8ef421cf828507ac6f59e02c7c9b
-python3 tools/generate_wallpapers.py
 python3 tools/generate_previews.py
-python3 tools/validate.py --upstream ../omarchy
+python3 tools/validate.py --upstream '<upstream>'
 ```
 
-No package installation or network access was used for this run; the supplied local checkout was read only. No git writes, commits, or pushes were performed.
+No package installation, network access, git writes, commits or pushes were used. Wallpapers and SVG sources were not regenerated. Preview generation rewrote the JPEG thumbnails and palette-coloured unlock asset deterministically; their hashes remain unchanged. Only the palette, desktop and unlock-screen previews changed.
 
 ## Backend and limits
 
-The upstream `bin/omarchy-agent-look-theme` ran **unmodified**, using **`tools/magick_shim/magick` (Pillow)** because real ImageMagick was unavailable. It returned **exit 0**, reported **three backgrounds** and **`problems: none`**. The shim computes normalized all-channel image mean and standard deviation; it resizes/crops the first wallpaper to 1280 × 720. It deliberately ignores drawing and text operations, so its output does not validate upstream's drawn desktop layout. The separately generated repository previews are full illustrative Pillow mockups.
+The upstream `bin/omarchy-agent-look-theme` ran **unmodified**, using **`tools/magick_shim/magick` (Pillow)** because real ImageMagick was unavailable. It returned **exit 0**, reported **three backgrounds** and **`problems: none`**. The shim computes all-channel image statistics and resizes/crops the first wallpaper to 1280 × 720. It ignores drawing/text operations; it does not validate upstream's drawn desktop layout. The repository previews are separately rendered illustrative Pillow mockups. No live Hyprland/Plymouth installation or theme switch was performed.
 
-Upstream's thresholds are foreground ≥7:1, accent/dark_foreground/red/green/yellow/blue ≥3:1, foreground on selection ≥4.5:1, wallpaper dimensions ≥1920 × 1080, standard deviation ≥0.02, and dark-mode wallpaper mean ≤0.65. This theme additionally enforces all ANSI 1–15 and muted ≥4.5:1, selection foreground and muted on selection ≥4.5:1, inactive border ≥3:1, red/green C* ≥25, cyan C* ≥20 and green/red luminance ≥1.3 for normal and bright pairs. ANSI 0 is the background and is exempt.
+The validator enforces 84 accent/surface combinations ≥4.5:1, ANSI 1–15 on background ≥4.5:1, foreground and selection text ≥7:1, inactive border ≥3:1, red/green C* ≥25 and cyan C* ≥20. Both red/green pairs must have simulated ΔE2000 ≥10 under Machado and Viénot, with original and simulated lighter/darker Y ratios ≥1.6. ANSI 0 equals background and is exempt. The full tables and unchanged upstream look-check output appear below.
 
-Colour readings and copy behavior were verified from the pinned source. A live Hyprland/Plymouth installation or theme switch was not performed. Existing commit metadata was not rewritten; the publishable-file scan excludes git history.
+An independent offline math audit checked 20 published Sharma CIEDE2000 reference pairs, including zero-chroma and hue-wrap branches (maximum error 0.0000412), and 10,000 random cross-checks and symmetry cases. The derived Viénot matrix agrees with the conventional direct matrix within 1.6e-10. Focused regression checks confirm the previous red/green pairs fail the new criteria and a contrast regression in each of the 84 cells is rejected. Simulation cannot guarantee every viewer's perception.
 
-## Wallpaper sizes and reproduction
+## Palette changes
 
-All wallpapers are 3840 × 2160. Their PNG bytes match the original pre-split assets. Renaming the light files preserves seeds 2704–2706 and their original terrain parameters. SVGs were regenerated with the literal standard namespace; their geometry is unchanged. Preview fonts are resolved using `fc-match`, with a Pillow default fallback; text pixels can differ on another font/library setup.
+| Key | Old hex | New hex |
+| --- | --- | --- |
+| `muted` | `#5c5c5c` | `#565656` |
+| `dark_foreground` | `#646464` | `#5b5b5b` |
+| `red` | `#943b35` | `#641611` |
+| `yellow` | `#776027` | `#6b591a` |
+| `green` | `#3e7135` | `#36652e` |
+| `cyan` | `#006970` | `#00656c` |
+| `blue` | `#4b5e82` | `#405177` |
+| `magenta` | `#795477` | `#734f71` |
+| `bright_red` | `#742c27` | `#4c0b08` |
+| `bright_blue` | `#344567` | `#2c3a5e` |
+
+All other keys, including every paper surface and selection colour, are unchanged. The closest normal/bright pair is green (ΔE2000 4.08); bright tones remain darker. README contains the complete palette and contrast tables.
+
+## Deuteranopia measurements
+
+Machado 2009 severity 1.0 and Viénot 1999's single-plane Brettel simplification use linear sRGB, gamut clipping and unquantized D65 Lab. Y ratios have no WCAG offset.
+
+| Pair | Simulation | ΔE2000 ≥10 | Original Y ratio ≥1.6 | Simulated Y ratio ≥1.6 | Result |
+| --- | --- | --- | --- | --- | --- |
+| normal | Machado 2009 | 10.723 | 3.096 | 2.402 | PASS |
+| normal | Viénot 1999 | 10.831 | 3.096 | 2.433 | PASS |
+| bright | Machado 2009 | 11.954 | 4.410 | 3.378 | PASS |
+| bright | Viénot 1999 | 12.001 | 4.410 | 3.426 | PASS |
+
+## Surface matrix summary
+
+| Surface | Hex | Minimum across 14 roles | Limiting role |
+| --- | --- | --- | --- |
+| `background` | `#ecebe8` | 5.70:1 | `dark_foreground` |
+| `dark_background` | `#e0dfdc` | 5.10:1 | `dark_foreground` |
+| `darker_background` | `#d4d3d0` | 4.54:1 | `dark_foreground` |
+| `lighter_background` | `#dcdad6` | 4.86:1 | `dark_foreground` |
+| `selection` | `#d8d7d3` | 4.72:1 | `dark_foreground` |
+| `selection_background` | `#d8d7d3` | 4.72:1 | `dark_foreground` |
+
+## Wallpaper and asset preservation
+
+All wallpaper PNGs remain 3840 × 2160 and byte-identical to the baseline, as do SVG sources, JPEG thumbnails and `unlock.png`. Preview fonts use `fc-match` with a Pillow default fallback; text pixels can vary with fonts/library versions. Existing git metadata was not rewritten, and the public-file scan excludes git history.
 
 | Wallpaper | PNG bytes | SVG bytes | JPEG bytes |
 | --- | ---: | ---: | ---: |
@@ -38,79 +76,9 @@ All wallpapers are 3840 × 2160. Their PNG bytes match the original pre-split as
 | `2-topo-light-peaks.png` | `a7fb02900010aa73e831d996e43deb890f8cc5ca9aaf2969c3cf2d1a1fcbaff6` |
 | `3-topo-light-basin.png` | `875404b2475539abd8782798484f3ca83b4ed839297408f3edc25e04d812ae8e` |
 
-## Contrast
+## Fresh validator output
 
-| Role | Colour | Background | Contrast | Minimum |
-| --- | --- | --- | ---: | ---: |
-| fg | `#222222` | `#ecebe8` | 13.35:1 | 7:1 |
-| muted | `#5c5c5c` | `#ecebe8` | 5.61:1 | 4.5:1 |
-| accent | `#303030` | `#ecebe8` | 11.07:1 | 3:1 |
-| dark_foreground | `#646464` | `#ecebe8` | 4.96:1 | 3:1 |
-| selection pair | `#202020` | `#d8d7d3` | 11.31:1 | 4.5:1 |
-| foreground on selection | `#222222` | `#d8d7d3` | 11.05:1 | 4.5:1 |
-| muted on selection | `#5c5c5c` | `#d8d7d3` | 4.64:1 | 4.5:1 |
-| inactive border | `#7e7e7e` | `#ecebe8` | 3.41:1 | 3:1 |
-| ANSI 1 (red) | `#943b35` | `#ecebe8` | 6.00:1 | 4.5:1 |
-| ANSI 2 (green) | `#3e7135` | `#ecebe8` | 4.87:1 | 4.5:1 |
-| ANSI 3 (yellow) | `#776027` | `#ecebe8` | 5.05:1 | 4.5:1 |
-| ANSI 4 (blue) | `#4b5e82` | `#ecebe8` | 5.47:1 | 4.5:1 |
-| ANSI 5 (magenta) | `#795477` | `#ecebe8` | 5.26:1 | 4.5:1 |
-| ANSI 6 (cyan) | `#006970` | `#ecebe8` | 5.41:1 | 4.5:1 |
-| ANSI 7 (foreground) | `#222222` | `#ecebe8` | 13.35:1 | 4.5:1 |
-| ANSI 8 (muted) | `#5c5c5c` | `#ecebe8` | 5.61:1 | 4.5:1 |
-| ANSI 9 (bright_red) | `#742c27` | `#ecebe8` | 8.26:1 | 4.5:1 |
-| ANSI 10 (bright_green) | `#2f5929` | `#ecebe8` | 6.82:1 | 4.5:1 |
-| ANSI 11 (bright_yellow) | `#594615` | `#ecebe8` | 7.62:1 | 4.5:1 |
-| ANSI 12 (bright_blue) | `#344567` | `#ecebe8` | 8.03:1 | 4.5:1 |
-| ANSI 13 (bright_magenta) | `#5d3b5c` | `#ecebe8` | 7.84:1 | 4.5:1 |
-| ANSI 14 (bright_cyan) | `#004f58` | `#ecebe8` | 7.80:1 | 4.5:1 |
-| ANSI 15 (bright_foreground) | `#161616` | `#ecebe8` | 15.18:1 | 4.5:1 |
-
-## CIELAB chroma and luminance separation
-
-D65 sRGB, 2° observer. Ratios use green Y / red Y, not WCAG contrast. ΔE76 is informative; no colour-vision simulation is claimed.
-
-| Role | Hex | L* | C* | Minimum C* |
-| --- | --- | ---: | ---: | ---: |
-| red | `#943b35` | 37.27 | 43.53 | 25 |
-| green | `#3e7135` | 42.90 | 40.94 | 25 |
-| cyan | `#006970` | 40.03 | 25.28 | 20 |
-| bright_red | `#742c27` | 28.54 | 36.89 | 25 |
-| bright_green | `#2f5929` | 33.79 | 34.44 | 25 |
-| bright_cyan | `#004f58` | 30.15 | 20.63 | 20 |
-| yellow | `#776027` | 41.90 | 35.25 | — |
-| bright_yellow | `#594615` | 30.78 | 31.39 | — |
-| blue | `#4b5e82` | 39.77 | 22.58 | — |
-| bright_blue | `#344567` | 29.32 | 22.29 | — |
-| magenta | `#795477` | 40.80 | 25.64 | — |
-| bright_magenta | `#5d3b5c` | 29.98 | 25.03 | — |
-| orange | `#8f5c2c` | 43.77 | 39.00 | — |
-| brown | `#624c3b` | 34.15 | 15.19 | — |
-
-| Pair | Green / red relative luminance | Minimum |
-| --- | ---: | ---: |
-| normal | 1.352 | 1.3 |
-| bright | 1.397 | 1.3 |
-
-| Pair | ΔE76 |
-| --- | ---: |
-| red / bright_red | 10.97 |
-| green / bright_green | 11.20 |
-| yellow / bright_yellow | 11.77 |
-| blue / bright_blue | 10.49 |
-| magenta / bright_magenta | 10.83 |
-| cyan / bright_cyan | 11.25 |
-| orange / brown | 25.68 |
-
-## Judgment calls
-
-- The warm paper base matches the wallpaper; all secondary surfaces follow bundled light-theme direction. Bright ANSI variants use deeper colours for readable emphasis.
-- The inactive border remains because upstream consumes it. Its contrast is 3.41:1. Derived icon marks and unused/redundant overrides are removed.
-- The light artwork lives only in the separate light theme. Each generator contains only its own three designs; the fixed seeds and algorithm preserve artwork.
-- Source, preview and tool directories remain ordinary directories. Upstream copies their 766,505 bytes (about 0.77 MB) on every switch; see [installed size](README.md#installed-size) for exact source lines.
-- The only hostname exceptions are the exact W3C SVG namespace, and the two approved GitHub owner/repository prefixes in documentation. The pattern scan cannot certify historical git metadata.
-
-## Complete validator output
+The invocation was `python3 tools/validate.py --upstream '<upstream>'`. Paths in the captured output are normalized to `<upstream>`, `<repo>` and temporary placeholders.
 
 ```text
 topo-light validation (offline)
@@ -148,71 +116,96 @@ PASS every palette color is #rrggbb
 PASS palette mode = "light"
 PASS chromium.theme contains one RGB triplet
 PASS chromium.theme matches background RGB
-PASS contrast uses upstream omarchy-theme-color --all (resolved ANSI, fg, bg, muted)
+PASS contrast uses upstream omarchy-theme-color --all (resolved ANSI, semantic accents, surfaces and selection)
 
 | Role | Foreground | Background | Contrast | Minimum | Result |
 | --- | --- | --- | ---: | ---: | --- |
 | fg | #222222 | #ecebe8 | 13.35:1 | 7.0:1 | PASS |
-| muted | #5c5c5c | #ecebe8 | 5.61:1 | 4.5:1 | PASS |
-| selection fg | #202020 | #d8d7d3 | 11.31:1 | 4.5:1 | PASS |
-| fg on selection | #222222 | #d8d7d3 | 11.05:1 | 4.5:1 | PASS |
-| muted on selection | #5c5c5c | #d8d7d3 | 4.64:1 | 4.5:1 | PASS |
+| muted | #565656 | #ecebe8 | 6.16:1 | 4.5:1 | PASS |
+| selection fg | #202020 | #d8d7d3 | 11.31:1 | 7.0:1 | PASS |
+| fg on selection | #222222 | #d8d7d3 | 11.05:1 | 7.0:1 | PASS |
+| muted on selection | #565656 | #d8d7d3 | 5.10:1 | 4.5:1 | PASS |
 | accent | #303030 | #ecebe8 | 11.07:1 | 3.0:1 | PASS |
-| dark_foreground | #646464 | #ecebe8 | 4.96:1 | 3.0:1 | PASS |
+| dark_foreground | #5b5b5b | #ecebe8 | 5.70:1 | 4.5:1 | PASS |
 | inactive border | #7e7e7e | #ecebe8 | 3.41:1 | 3.0:1 | PASS |
 | ANSI 0 (background) | #ecebe8 | #ecebe8 | n/a | n/a | background |
-| ANSI 1 (red) | #943b35 | #ecebe8 | 6.00:1 | 4.5:1 | PASS |
-| ANSI 2 (green) | #3e7135 | #ecebe8 | 4.87:1 | 4.5:1 | PASS |
-| ANSI 3 (yellow) | #776027 | #ecebe8 | 5.05:1 | 4.5:1 | PASS |
-| ANSI 4 (blue) | #4b5e82 | #ecebe8 | 5.47:1 | 4.5:1 | PASS |
-| ANSI 5 (magenta) | #795477 | #ecebe8 | 5.26:1 | 4.5:1 | PASS |
-| ANSI 6 (cyan) | #006970 | #ecebe8 | 5.41:1 | 4.5:1 | PASS |
+| ANSI 1 (red) | #641611 | #ecebe8 | 10.58:1 | 4.5:1 | PASS |
+| ANSI 2 (green) | #36652e | #ecebe8 | 5.76:1 | 4.5:1 | PASS |
+| ANSI 3 (yellow) | #6b591a | #ecebe8 | 5.74:1 | 4.5:1 | PASS |
+| ANSI 4 (blue) | #405177 | #ecebe8 | 6.62:1 | 4.5:1 | PASS |
+| ANSI 5 (magenta) | #734f71 | #ecebe8 | 5.71:1 | 4.5:1 | PASS |
+| ANSI 6 (cyan) | #00656c | #ecebe8 | 5.72:1 | 4.5:1 | PASS |
 | ANSI 7 (foreground) | #222222 | #ecebe8 | 13.35:1 | 4.5:1 | PASS |
-| ANSI 8 (muted) | #5c5c5c | #ecebe8 | 5.61:1 | 4.5:1 | PASS |
-| ANSI 9 (bright_red) | #742c27 | #ecebe8 | 8.26:1 | 4.5:1 | PASS |
+| ANSI 8 (muted) | #565656 | #ecebe8 | 6.16:1 | 4.5:1 | PASS |
+| ANSI 9 (bright_red) | #4c0b08 | #ecebe8 | 12.96:1 | 4.5:1 | PASS |
 | ANSI 10 (bright_green) | #2f5929 | #ecebe8 | 6.82:1 | 4.5:1 | PASS |
 | ANSI 11 (bright_yellow) | #594615 | #ecebe8 | 7.62:1 | 4.5:1 | PASS |
-| ANSI 12 (bright_blue) | #344567 | #ecebe8 | 8.03:1 | 4.5:1 | PASS |
+| ANSI 12 (bright_blue) | #2c3a5e | #ecebe8 | 9.40:1 | 4.5:1 | PASS |
 | ANSI 13 (bright_magenta) | #5d3b5c | #ecebe8 | 7.84:1 | 4.5:1 | PASS |
 | ANSI 14 (bright_cyan) | #004f58 | #ecebe8 | 7.80:1 | 4.5:1 | PASS |
 | ANSI 15 (bright_foreground) | #161616 | #ecebe8 | 15.18:1 | 4.5:1 | PASS |
-PASS contrast thresholds: fg 7:1; muted, selection text and ANSI 1–15 4.5:1; accent, dark_foreground and inactive border 3:1
+PASS contrast thresholds: fg and selection text 7:1; muted, dark_foreground and ANSI 1–15 4.5:1; accent and inactive border 3:1
+
+Full accent-on-surface contrast matrix (minimum 4.5:1 in every cell):
+| Role | background | dark_background | darker_background | lighter_background | selection | selection_background | Minimum | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| red | 10.58:1 | 9.47:1 | 8.43:1 | 9.04:1 | 8.76:1 | 8.76:1 | 8.43:1 | PASS |
+| yellow | 5.74:1 | 5.13:1 | 4.57:1 | 4.90:1 | 4.75:1 | 4.75:1 | 4.57:1 | PASS |
+| green | 5.76:1 | 5.15:1 | 4.59:1 | 4.92:1 | 4.77:1 | 4.77:1 | 4.59:1 | PASS |
+| cyan | 5.72:1 | 5.12:1 | 4.56:1 | 4.89:1 | 4.74:1 | 4.74:1 | 4.56:1 | PASS |
+| blue | 6.62:1 | 5.92:1 | 5.27:1 | 5.65:1 | 5.48:1 | 5.48:1 | 5.27:1 | PASS |
+| magenta | 5.71:1 | 5.11:1 | 4.55:1 | 4.87:1 | 4.73:1 | 4.73:1 | 4.55:1 | PASS |
+| bright_red | 12.96:1 | 11.60:1 | 10.32:1 | 11.07:1 | 10.73:1 | 10.73:1 | 10.32:1 | PASS |
+| bright_yellow | 7.62:1 | 6.82:1 | 6.07:1 | 6.51:1 | 6.31:1 | 6.31:1 | 6.07:1 | PASS |
+| bright_green | 6.82:1 | 6.10:1 | 5.43:1 | 5.83:1 | 5.65:1 | 5.65:1 | 5.43:1 | PASS |
+| bright_cyan | 7.80:1 | 6.97:1 | 6.21:1 | 6.66:1 | 6.45:1 | 6.45:1 | 6.21:1 | PASS |
+| bright_blue | 9.40:1 | 8.41:1 | 7.49:1 | 8.03:1 | 7.78:1 | 7.78:1 | 7.49:1 | PASS |
+| bright_magenta | 7.84:1 | 7.02:1 | 6.25:1 | 6.70:1 | 6.49:1 | 6.49:1 | 6.25:1 | PASS |
+| muted | 6.16:1 | 5.51:1 | 4.90:1 | 5.26:1 | 5.10:1 | 5.10:1 | 4.90:1 | PASS |
+| dark_foreground | 5.70:1 | 5.10:1 | 4.54:1 | 4.86:1 | 4.72:1 | 4.72:1 | 4.54:1 | PASS |
+| Surface minimum | 5.70:1 | 5.10:1 | 4.54:1 | 4.86:1 | 4.72:1 | 4.72:1 | 4.54:1 | PASS |
+PASS all 84 accent-on-surface pairs >=4.5:1
 
 CIELAB D65 chroma and relative luminance:
 | Role | Hex | L* | C* | Relative luminance | Minimum C* | Result |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| red | #943b35 | 37.27 | 43.53 | 0.0968 | 25 | PASS |
-| green | #3e7135 | 42.90 | 40.94 | 0.1309 | 25 | PASS |
-| cyan | #006970 | 40.03 | 25.28 | 0.1127 | 20 | PASS |
-| yellow | #776027 | 41.90 | 35.25 | 0.1243 | diagnostic | PASS |
-| blue | #4b5e82 | 39.77 | 22.58 | 0.1111 | diagnostic | PASS |
-| magenta | #795477 | 40.80 | 25.64 | 0.1174 | diagnostic | PASS |
-| bright_red | #742c27 | 28.54 | 36.89 | 0.0566 | 25 | PASS |
+| red | #641611 | 21.30 | 41.98 | 0.0332 | 25 | PASS |
+| green | #36652e | 38.36 | 38.29 | 0.1029 | 25 | PASS |
+| cyan | #00656c | 38.53 | 24.58 | 0.1039 | 20 | PASS |
+| yellow | #6b591a | 38.46 | 37.38 | 0.1035 | diagnostic | PASS |
+| blue | #405177 | 34.61 | 24.14 | 0.0831 | diagnostic | PASS |
+| magenta | #734f71 | 38.60 | 25.15 | 0.1043 | diagnostic | PASS |
+| bright_red | #4c0b08 | 14.37 | 35.14 | 0.0179 | 25 | PASS |
 | bright_green | #2f5929 | 33.79 | 34.44 | 0.0791 | 25 | PASS |
 | bright_cyan | #004f58 | 30.15 | 20.63 | 0.0630 | 20 | PASS |
 | bright_yellow | #594615 | 30.78 | 31.39 | 0.0656 | diagnostic | PASS |
-| bright_blue | #344567 | 29.32 | 22.29 | 0.0597 | diagnostic | PASS |
+| bright_blue | #2c3a5e | 24.86 | 23.93 | 0.0437 | diagnostic | PASS |
 | bright_magenta | #5d3b5c | 29.98 | 25.03 | 0.0623 | diagnostic | PASS |
 | orange | #8f5c2c | 43.77 | 39.00 | 0.1368 | diagnostic | PASS |
 | brown | #624c3b | 34.15 | 15.19 | 0.0808 | diagnostic | PASS |
 PASS red/green C* >=25 and cyan C* >=20, normal and bright
 
-| Red/green pair | Green / red luminance | Minimum | Result |
-| --- | ---: | ---: | --- |
-| normal | 1.352 | 1.3 | PASS |
-| bright | 1.397 | 1.3 | PASS |
-PASS normal red/green luminance separation >= 1.3
-PASS bright red/green luminance separation >= 1.3
+| Distinctness diagnostic | Delta E76 | Delta E2000 | Lighter/darker Y ratio |
+| --- | ---: | ---: | ---: |
+| red / bright_red | 9.91 | 5.46 | 1.853 |
+| green / bright_green | 5.98 | 4.08 | 1.301 |
+| yellow / bright_yellow | 10.06 | 7.00 | 1.577 |
+| blue / bright_blue | 9.85 | 7.66 | 1.901 |
+| magenta / bright_magenta | 8.63 | 7.03 | 1.675 |
+| cyan / bright_cyan | 9.60 | 7.44 | 1.650 |
+| orange / brown | 25.68 | 13.65 | 1.692 |
+| yellow / orange | 17.24 | 13.29 | 1.322 |
+| cyan / blue | 29.51 | 21.30 | 1.251 |
+| bright_cyan / bright_blue | 26.45 | 20.51 | 1.441 |
+INFO Deuteranopia: Machado 2009 severity 1.0 and Vienot 1999 single-plane Brettel simplification; linear sRGB projection, [0,1] gamut clipping, D65 Lab, unquantized CIEDE2000.
 
-| Distinctness diagnostic | Delta E76 |
-| --- | ---: |
-| red / bright_red | 10.97 |
-| green / bright_green | 11.20 |
-| yellow / bright_yellow | 11.77 |
-| blue / bright_blue | 10.49 |
-| magenta / bright_magenta | 10.83 |
-| cyan / bright_cyan | 11.25 |
-| orange / brown | 25.68 |
+| Red/green pair | Simulation | Delta E2000 | Minimum | Original Y ratio | Simulated Y ratio | Minimum Y ratio | Result |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| normal | Machado 2009 | 10.723 | 10 | 3.096 | 2.402 | 1.6 | PASS |
+| normal | Vienot 1999 | 10.831 | 10 | 3.096 | 2.433 | 1.6 | PASS |
+| bright | Machado 2009 | 11.954 | 10 | 4.410 | 3.378 | 1.6 | PASS |
+| bright | Vienot 1999 | 12.001 | 10 | 4.410 | 3.426 | 1.6 | PASS |
+PASS both red/green pairs: simulated Delta E2000 >=10 in both models; original and simulated lighter/darker Y ratios >=1.6
 PASS retained hyprland_inactive_border is consumed by upstream template
 PASS exactly three light wallpapers present: 3
 PASS backgrounds/1-topo-light-ridge.png: 3840x2160, 560,695 bytes (minimum 4K, below 5 MB)
